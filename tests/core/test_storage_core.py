@@ -94,6 +94,21 @@ class TestSQLiteStorageSystem:
         assert storage is not None
         assert storage.url == "https://example.com"
 
+    def test_close_twice(self):
+        storage = SQLiteStorageSystem.__wrapped__(storage_file=":memory:")
+        storage.close()
+        storage.close()
+
+    def test_del_after_close(self):
+        storage = SQLiteStorageSystem.__wrapped__(storage_file=":memory:")
+        storage.close()
+        storage.__del__()
+
+    def test_del_after_failed_init(self):
+        # Simulates `__init__` raising before the connection was opened
+        storage = object.__new__(SQLiteStorageSystem.__wrapped__)
+        storage.__del__()
+
 
 class TestSaveRetrieveRoundTrip:
     """Test the save/retrieve round-trip - the core of the adaptive feature."""
