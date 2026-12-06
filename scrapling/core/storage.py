@@ -91,6 +91,7 @@ class SQLiteStorageSystem(StorageSystemMixin):
         # WAL (Write-Ahead Logging) allows for better concurrency.
         self.connection.execute("PRAGMA journal_mode=WAL")
         self.cursor = self.connection.cursor()
+        self._closed = False
         self._setup_database()
         log.debug(f'Storage system loaded with arguments (storage_file="{storage_file}", url="{url}")')
 
@@ -146,10 +147,15 @@ class SQLiteStorageSystem(StorageSystemMixin):
     def close(self):
         """Close all connections. It will be useful when with some things like scrapy Spider.closed() function/signal"""
         with self.lock:
+            if self._closed:
+                return
             self.connection.commit()
             self.cursor.close()
             self.connection.close()
+            self._closed = True
 
     def __del__(self):
         """To ensure all connections are closed when the object is destroyed."""
-        self.close()
+        # `_closed` is missing when `__init__` raised before the connection was opened
+        if not getattr(self, "_closed", True):
+            self.close()
